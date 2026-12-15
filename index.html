@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Implied Odds Calculator</title>
+<meta name="description" content="Implied odds calculator for poker draws: enter pot, call and outs to see pot odds, hit chance and the future winnings you need.">
+<style>
+  :root { --bg:#F6F2E8; --ink:#23201a; --green:#1F6F50; --red:#B5452B; --gold:#D9A62E; --line:#e0d9c6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  p.lead { margin:0 0 20px; color:#4a443a; }
+  form { display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; background:#fffdf7; border:1px solid var(--line); border-radius:8px; padding:16px; }
+  label { display:flex; flex-direction:column; font-size:.9rem; gap:4px; }
+  input, select { font:inherit; padding:8px; border:1px solid #c9c0a8; border-radius:6px; background:#fff; }
+  input:focus, select:focus { outline:2px solid var(--gold); }
+  .out { margin-top:16px; border:1px solid var(--line); border-radius:8px; background:#fffdf7; }
+  .out div { display:flex; justify-content:space-between; padding:10px 16px; border-bottom:1px solid var(--line); }
+  .out div:last-child { border-bottom:0; }
+  .verdict { font-weight:600; }
+  .good { color:var(--green); } .bad { color:var(--red); }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:.9rem; }
+  th, td { text-align:right; padding:4px 8px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  th { background:#efe8d3; }
+  h2 { font-size:1.1rem; margin:28px 0 0; }
+  small { color:#6b6455; display:block; margin-top:20px; }
+  .err { color:var(--red); margin-top:12px; }
+  @media (max-width:520px) { form { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Implied Odds Calculator</h1>
+  <p class="lead">Enter the pot, the call and your outs. The tool shows the equity you need, your chance to hit and how much you must win on later streets to make the call break even.</p>
+  <form id="f" autocomplete="off">
+    <label>Pot before your call (include the bet you face)
+      <input id="pot" type="number" min="0" step="any" value="100"></label>
+    <label>Amount to call
+      <input id="call" type="number" min="0" step="any" value="40"></label>
+    <label>Outs
+      <input id="outs" type="number" min="0" max="47" step="1" value="9"></label>
+    <label>Cards to come
+      <select id="street">
+        <option value="turn">Next card from the flop (47 unseen)</option>
+        <option value="river">River card after the turn (46 unseen)</option>
+        <option value="both">Turn and river from the flop (47 unseen)</option>
+      </select></label>
+    <label>Expected extra winnings if you hit
+      <input id="future" type="number" min="0" step="any" value="0"></label>
+  </form>
+  <div id="err" class="err" role="alert"></div>
+  <section class="out" id="out" aria-live="polite"></section>
+  <h2>Outs to probability</h2>
+  <table id="tbl"></table>
+  <small>Poker is gambling. For players 18+. The numbers describe the cards, not your results; set a limit before you sit down.</small>
+</main>
+<script src="calc.js"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var pct = function (x) { return (x * 100).toFixed(1) + '%'; };
+  var money = function (x) { return (x < 0 ? '-' : '') + Math.abs(x).toFixed(2); };
+  function row(label, value, cls) {
+    return '<div><span>' + label + '</span><span class="' + (cls || '') + '">' + value + '</span></div>';
+  }
+  function run() {
+    $('err').textContent = '';
+    try {
+      var a = ImpliedOdds.analyse({
+        pot: parseFloat($('pot').value), call: parseFloat($('call').value),
+        outs: parseInt($('outs').value, 10), street: $('street').value,
+        future: parseFloat($('future').value) || 0
+      });
+      var need = a.requiredFuture;
+      $('out').innerHTML =
+        row('Chance to hit', pct(a.hitProbability)) +
+        row('Equity needed from pot odds', pct(a.potOddsEquity)) +
+        row('Equity needed with your future winnings', pct(a.impliedEquity)) +
+        row('Future winnings needed to break even', need <= 0 ? 'none, pot odds already pay' : money(need)) +
+        row('EV of calling, pot odds only', money(a.evPotOnly), a.evPotOnly >= 0 ? 'good' : 'bad') +
+        row('EV of calling with your future winnings', money(a.evWithFuture), a.evWithFuture >= 0 ? 'good' : 'bad') +
+        row('Verdict', a.profitable ? 'Call breaks even or better' : 'Call loses money on these inputs', 'verdict ' + (a.profitable ? 'good' : 'bad'));
+    } catch (e) { $('out').innerHTML = ''; $('err').textContent = e.message; }
+  }
+  var t = '<tr><th>Outs</th><th>Turn</th><th>River</th><th>Flop to river</th></tr>';
+  ImpliedOdds.outsTable().forEach(function (r) {
+    t += '<tr><td>' + r.outs + '</td><td>' + pct(r.turn) + '</td><td>' + pct(r.river) + '</td><td>' + pct(r.both) + '</td></tr>';
+  });
+  $('tbl').innerHTML = t;
+  document.getElementById('f').addEventListener('input', run);
+  run();
+</script>
+</body>
+</html>

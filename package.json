@@ -1,0 +1,12 @@
+{
+  "name": "implied-odds-calculator",
+  "version": "1.0.0",
+  "description": "Implied odds calculator: pot odds, outs and required future winnings for poker draws.",
+  "main": "calc.js",
+  "scripts": {
+    "test": "node --test tests/calc.test.js",
+    "examples": "node examples/worked.js",
+    "table": "node tools/outs-table.js"
+  },
+  "license": "MIT"
+}
